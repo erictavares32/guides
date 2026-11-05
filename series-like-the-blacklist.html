@@ -804,15 +804,30 @@
     return;
   }
   var npa=(adv!==true);
-  var q=(window.adsbygoogle=window.adsbygoogle||[]);
-  if(npa){try{q.requestNonPersonalizedAds=1;}catch(e){}}
+  // Re-read window.adsbygoogle at push time: adsbygoogle.js replaces the queue
+  // object when it loads, so a reference captured before boot would be dead and
+  // every push silently lost (the original guides bug).
+  function adQueue(){
+    var a=(window.adsbygoogle=window.adsbygoogle||[]);
+    if(npa){try{a.requestNonPersonalizedAds=1;}catch(e){}}
+    return a;
+  }
   function pushOne(ins){
     if(!ins||ins.getAttribute('data-pushed'))return;
+    // sweep() may have collapsed this wrapper before it was pushed; an <ins> in
+    // a display:none box measures 0px wide and AdSense refuses it with
+    // "No slot size for availableWidth=0". Un-hide before pushing.
+    var w=ins.closest('.wtw-gad');
+    if(w){w.style.display='';}
     ins.setAttribute('data-pushed','1');
-    try{q.push({});}catch(e){}
+    try{adQueue().push({});}catch(e){}
   }
   function sweep(){
     document.querySelectorAll('.wtw-gad').forEach(function(w){
+      // Never collapse a unit that has not been pushed yet: display:none stops
+      // IntersectionObserver from ever firing, which would kill the unit for good.
+      var ins=w.querySelector('ins.adsbygoogle');
+      if(!ins||!ins.getAttribute('data-pushed'))return;
       if(!w.querySelector('iframe')){
         var r=w.getBoundingClientRect();
         if(!(r.bottom>0&&r.top<window.innerHeight)){w.style.display='none';}
